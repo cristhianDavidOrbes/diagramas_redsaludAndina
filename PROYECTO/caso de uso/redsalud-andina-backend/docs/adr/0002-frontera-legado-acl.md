@@ -7,12 +7,12 @@
 El historial clínico reside en un sistema legado inmutable que expone SOAP nocturno y base de solo lectura. El especialista exige `p95 <= 2 s` con caché y `<= 6 s` en consulta directa, sin filtrar el modelo SOAP al dominio y sin caerse con HTTP `500` cuando el legado no responde.
 
 ## Decisión
-Aislar SOAP/XML exclusivamente en `legado.infraestructura.salida.soap` tras el puerto de dominio `HistorialClinicoPort`. Implementar:
+Aislar la integración SOAP/XML en `legado.acl.soap` tras el puerto `legado.acl.HistorialClinicoPort`. Implementar:
 1. `TraductorLegadoSoap`: traduce `SoapHistorialDto` al modelo canónico `HistorialCanonico` descartando campos administrativos.
 2. `AdaptadorSoapResiliente`: `WebServiceTemplate` con timeouts (`<= 5 s`) y `@CircuitBreaker(name = "legadoSoap")`.
 3. `CacheTwoLevelAdapter` (`Caffeine L1` con `.recordStats()` + `Redis/ElastiCache L2`) y `GET /historial/{id}` exponiendo la cabecera `X-Data-Freshness` (`live`, `fresh` o `stale`).
 
 ## Consecuencias y verificación
-- **Positivas:** degradación elegante (`200 OK` con `X-Data-Freshness: stale`, nunca `500`); cambio de proveedor confinado a `legado.infraestructura.salida.soap`.
+- **Positivas:** degradación elegante (`200 OK` con `X-Data-Freshness: stale`, nunca `500`); cambio de proveedor confinado a `legado.acl.soap`.
 - **Negativas:** datos servidos desde caché tienen caducidad explícita visible para el especialista.
 - **Verificación:** `LegadoAclYFallbackTest` (contrato de traducción + ejercicio detonante con SOAP apagado `< 6 s`).

@@ -26,10 +26,16 @@ jobs:
         run: |
           python3 - << 'EOF'
           import xml.etree.ElementTree as ET, sys
-          tree = ET.parse("target/site/jacoco/jacoco.xml")
+          tree = ET.parse("identidad/target/site/jacoco-aggregate/jacoco.xml")
+          modelos = {
+              "agenda/cupos", "analitica/indicadores", "auditoria/trazas",
+              "episodio/clinica", "episodio/adjuntos", "episodio/error",
+              "identidad/politica", "interconsulta/derivacion", "legado/historial",
+              "receta/prescripcion", "sincronizacion/lote", "sincronizacion/outbox",
+          }
           covered = missed = 0
           for pkg in tree.findall(".//package"):
-              if pkg.attrib["name"].endswith("/dominio"):
+              if pkg.attrib["name"].removeprefix("co/edu/ucc/redsalud/") in modelos:
                   for c in pkg.findall("counter"):
                       if c.attrib["type"] == "INSTRUCTION":
                           covered += int(c.attrib["covered"])
@@ -44,4 +50,4 @@ jobs:
         if: always()
         with:
           name: jacoco-report
-          path: target/site/jacoco/
+          path: identidad/target/site/jacoco-aggregate/

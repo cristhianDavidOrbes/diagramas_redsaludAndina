@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>RedSalud Andina | Laboratorio local</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="header-content">
+      <div class="brand">
+        <span class="brand-symbol" aria-hidden="true">+</span>
+        <div><strong>RedSalud Andina</strong><small>Laboratorio de teleconsulta</small></div>
+      </div>
+      <div class="header-actions">
+        <span class="health" id="health" role="status">Comprobando API</span>
+        <button class="text-button" id="logout" type="button" hidden>Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="login-view" class="login-view">
+    <div class="login-intro">
+      <p class="overline">Entorno de desarrollo</p>
+      <h1>Laboratorio<br>RedSalud Andina</h1>
+      <p>Prueba los módulos de teleconsulta con cuentas y datos de demostración.</p>
+    </div>
+    <section class="card login-card" aria-labelledby="login-title">
+      <h2 id="login-title">Iniciar sesión</h2>
+      <form id="login-form">
+        <label for="username">Usuario</label>
+        <input id="username" name="username" autocomplete="username" placeholder="MED-RURAL-1" required>
+        <label for="password">Contraseña</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="login-submit" class="primary" type="submit">Entrar al laboratorio</button>
+      </form>
+      <div class="demo">
+        <p class="field-label">Usar una cuenta de demostración</p>
+        <div class="demo-profiles" id="demo-profiles">
+          <button type="button" data-user="MED-RURAL-1">Médico rural</button>
+          <button type="button" data-user="ESP-CARD-1">Especialista</button>
+          <button type="button" data-user="ADMIN-1">Administrador</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <section class="profile" aria-label="Sesión actual">
+        <span id="profile-icon" class="profile-icon" aria-hidden="true"></span>
+        <div><strong id="profile-name"></strong><small id="profile-detail"></small></div>
+      </section>
+      <label class="sidebar-label" for="module-filter">Módulos</label>
+      <select id="module-filter" class="module-filter"></select>
+      <nav id="module-nav" aria-label="Módulos de RedSalud"></nav>
+    </aside>
+
+    <div class="main-content">
+      <div class="workspace-header">
+        <div>
+          <p class="overline" id="module-context"></p>
+          <h1 id="module-title"></h1>
+          <p id="module-description"></p>
+        </div>
+        <button type="button" id="refresh-examples" class="secondary">Nuevos ejemplos</button>
+      </div>
+
+      <div class="console">
+        <section class="card request-panel" aria-labelledby="request-heading">
+          <div class="panel-header">
+            <h2 id="request-heading">Solicitud</h2>
+          </div>
+          <form id="request-form">
+            <div class="field">
+              <label for="operation">Operación</label>
+              <select id="operation"></select>
+            </div>
+            <div class="field" id="scenario-field" hidden>
+              <label for="scenario">Caso de prueba</label>
+              <select id="scenario"></select>
+            </div>
+            <div class="route" aria-label="Ruta HTTP">
+              <span class="method" id="method"></span>
+              <code id="url" aria-live="polite"></code>
+            </div>
+            <div id="alias-field" class="field" hidden>
+              <label for="route-option">Ruta</label>
+              <select id="route-option"></select>
+            </div>
+            <div id="parameters"></div>
+            <div class="field" id="payload-field" hidden>
+              <div class="label-row"><label for="payload">Cuerpo JSON</label><button type="button" id="restore-example" class="text-button">Restaurar ejemplo</button></div>
+              <textarea id="payload" rows="8" spellcheck="false" autocapitalize="off"></textarea>
+            </div>
+            <p class="field-note" id="operation-note"></p>
+            <p id="request-error" class="error" role="alert" hidden></p>
+            <button id="send" type="submit" class="primary">Enviar solicitud</button>
+          </form>
+        </section>
+
+        <section class="card response-panel" aria-labelledby="response-heading">
+          <div class="panel-header">
+            <h2 id="response-heading">Respuesta de la API</h2>
+            <button id="copy" type="button" class="text-button" hidden>Copiar</button>
+          </div>
+          <div class="response-meta" id="response-meta" aria-live="polite"></div>
+          <div class="response-empty" id="response-empty">
+            <span class="empty-icon" aria-hidden="true">{ }</span>
+            <p>Envía una solicitud para ver el resultado.</p>
+          </div>
+          <pre id="response-body" tabindex="0" aria-label="Cuerpo de la respuesta" hidden></pre>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer><span>RedSalud Andina</span><span id="current-origin"></span></footer>
+</body>
+</html>

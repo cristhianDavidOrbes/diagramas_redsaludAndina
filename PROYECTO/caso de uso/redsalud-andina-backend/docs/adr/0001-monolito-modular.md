@@ -10,6 +10,6 @@ RedSalud Andina opera 14 centros primarios y 9 especialistas con pico de 40 tele
 Construir un **monolito modular Spring Boot** con 9 módulos independientes bajo `co.edu.ucc.redsalud.*` (4 Core: `interconsulta`, `agenda`, `episodio`, `receta`; 2 Soporte: `sincronizacion`, `analitica`; 3 Genéricos: `identidad`, `legado`, `auditoria`). Cada módulo posee su esquema Flyway propio en PostgreSQL/Aurora, sin `@ManyToOne` ni imports cruzados, blindado en CI con **32 reglas `ArchUnit`** (`ArquitecturaTest`). La señalización de audio/video se delega a un servicio gestionado regional (WebRTC).
 
 ## Consecuencias y verificación
-- **Positivas:** un solo artefacto desplegable, límites ejecutables (*build-breaking*), reutilización del dominio `>= 80 %`.
+- **Positivas:** un solo proceso Spring Boot iniciado por Identidad, un JAR por módulo, límites ejecutables (*build-breaking*) y reutilización del dominio `>= 80 %`.
 - **Negativas:** todos los módulos escalan juntos (mitigado con Multi-AZ y extracción futura solo si cambia el perfil de carga).
 - **Verificación:** `mvn test` ejecuta `ArquitecturaTest` (32 reglas en verde).

@@ -3,8 +3,10 @@
     "name": "RedSalud Andina — TODOS los Endpoints (9 Módulos + Actuator)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenMed}}", "type": "string" }] },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
+    { "key": "contrasenaLocal", "value": "RedSaludLocal2026!" },
     { "key": "tokenMed", "value": "" },
     { "key": "tokenAdmin", "value": "" }
   ],
@@ -15,12 +17,12 @@
         {
           "name": "POST /auth/token (MED-RURAL-1 -> 200)",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('tokenMed', pm.response.json().token);"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"MED-RURAL-1\"\n}" }, "url": "{{baseUrl}}/auth/token" }
+          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"MED-RURAL-1\",\n  \"contrasena\": \"{{contrasenaLocal}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
         },
         {
           "name": "POST /auth/token (ADMIN-1 -> 200)",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('tokenAdmin', pm.response.json().token);"] } }],
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"ADMIN-1\"\n}" }, "url": "{{baseUrl}}/auth/token" }
+          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"ADMIN-1\",\n  \"contrasena\": \"{{contrasenaLocal}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
         },
         {
           "name": "POST /api/v1/identidad/evaluar (MED-RURAL-1 -> 200 / ADMIN-1 -> 403)",
