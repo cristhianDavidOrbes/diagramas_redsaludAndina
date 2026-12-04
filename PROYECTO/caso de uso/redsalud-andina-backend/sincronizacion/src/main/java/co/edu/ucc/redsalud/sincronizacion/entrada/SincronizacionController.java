@@ -5,6 +5,7 @@ import co.edu.ucc.redsalud.sincronizacion.lote.ClaveIdempotencia;
 import co.edu.ucc.redsalud.sincronizacion.lote.LoteSincronizacion;
 import co.edu.ucc.redsalud.sincronizacion.lote.ResultadoSincronizacion;
 import co.edu.ucc.redsalud.sincronizacion.lote.TipoOperacionOffline;
+import java.security.Principal;
 import java.time.Instant;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,11 +25,11 @@ public class SincronizacionController {
     @PostMapping("/sync/episodios")
     public ResponseEntity<ResultadoSincronizacion> sincronizar(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @RequestBody SyncRequest req) {
+            @RequestBody SyncRequest req, Principal usuario) {
         LoteSincronizacion lote = new LoteSincronizacion(
                 new ClaveIdempotencia(idempotencyKey), req.agregadoId(), req.tipo(), req.campo(),
                 req.valorEntrante(), req.selloTiempoCentro(), req.valorPrevio(), req.selloTiempoPrevio());
-        ResultadoSincronizacion res = useCase.sincronizar(lote);
+        ResultadoSincronizacion res = useCase.sincronizar(lote, usuario != null ? usuario.getName() : null);
         return ResponseEntity.status(res.codigoHttp()).body(res);
     }
 

@@ -7,5 +7,10 @@ public interface SincronizarEpisodiosUseCase {
 
     ResultadoSincronizacion sincronizar(LoteSincronizacion lote);
 
+    default ResultadoSincronizacion sincronizar(LoteSincronizacion lote, String usuarioId) {
+        return sincronizar(lote);
+    }
+
+
     int drenarOutboxPendiente();
 }

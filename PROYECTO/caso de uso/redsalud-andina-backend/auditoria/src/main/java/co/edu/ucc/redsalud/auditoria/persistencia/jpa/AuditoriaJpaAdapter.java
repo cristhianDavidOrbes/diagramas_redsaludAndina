@@ -22,8 +22,8 @@ public class AuditoriaJpaAdapter implements TrazaAuditoriaRepository {
 
     @Override
     public Optional<String> ultimoHash() {
-        List<TrazaAuditoriaJpaEntity> todas = jpa.findAllByOrderByOcurridoEnAsc();
-        return todas.isEmpty() ? Optional.empty() : Optional.of(todas.getLast().getHashActual());
+        jpa.bloquearCadena();
+        return jpa.findFirstByOrderByOcurridoEnDesc().map(TrazaAuditoriaJpaEntity::getHashActual);
     }
 
     @Override

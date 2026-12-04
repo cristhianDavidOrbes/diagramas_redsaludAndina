@@ -1,19 +1,15 @@
 package co.edu.ucc.redsalud.identidad.persistencia.jpa;
 
 import co.edu.ucc.redsalud.identidad.persistencia.IdentidadRepository;
-import co.edu.ucc.redsalud.identidad.auditoria.RegistroDenegacionPort;
-import co.edu.ucc.redsalud.identidad.politica.DecisionAcceso;
+import co.edu.ucc.redsalud.identidad.politica.IdentidadException;
 import co.edu.ucc.redsalud.identidad.politica.PrincipalClinico;
 import co.edu.ucc.redsalud.identidad.politica.RolUsuario;
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
+import org.springframework.transaction.annotation.Transactional;
 
-public class IdentidadJpaAdapter implements IdentidadRepository, RegistroDenegacionPort {
+public class IdentidadJpaAdapter implements IdentidadRepository {
 
     private final IdentidadJpaRepository jpa;
-    private final List<DecisionAcceso> decisiones = new CopyOnWriteArrayList<>();
 
     public IdentidadJpaAdapter(IdentidadJpaRepository jpa) {
         this.jpa = jpa;
@@ -23,20 +19,31 @@ public class IdentidadJpaAdapter implements IdentidadRepository, RegistroDenegac
     public Optional<PrincipalClinico> buscarPorId(String id) {
         return jpa.findById(id).map(e -> new PrincipalClinico(
                 e.getUsuarioId(), RolUsuario.valueOf(e.getRol()), e.getCentroId(),
-                e.getEspecialidad(), Set.of(), e.isActivo()));
+                e.getEspecialidad(), e.getPacientesAsignados(), e.isActivo()));
     }
 
     @Override
+    public boolean puedeCrearUsuarios(String usuarioId) {
+        return jpa.puedeCrearUsuarios(usuarioId);
+    }
+
+    @Override
+    @Transactional
+    public PrincipalClinico crear(PrincipalClinico principal) {
+        if (jpa.crearUsuario(principal.usuarioId(), principal.rol().name(), principal.centroId(),
+                principal.especialidad(), principal.activo()) == 0) {
+            throw new IdentidadException.UsuarioExistente();
+        }
+        return guardar(principal);
+    }
+
+    @Override
+    @Transactional
     public PrincipalClinico guardar(PrincipalClinico p) {
-        jpa.save(new UsuarioClinicoJpaEntity(p.usuarioId(), p.rol().name(), p.centroId(), p.especialidad(), p.activo(), 0L));
+        UsuarioClinicoJpaEntity usuario = jpa.findById(p.usuarioId())
+                .orElseGet(() -> new UsuarioClinicoJpaEntity(p.usuarioId()));
+        usuario.actualizar(p);
+        jpa.save(usuario);
         return p;
-    }
-
-    @Override
-    public void registrarDecision(DecisionAcceso d) { decisiones.add(d); }
-
-    @Override
-    public List<DecisionAcceso> listarDenegaciones() {
-        return decisiones.stream().filter(d -> !d.permitido()).toList();
     }
 }

@@ -9,10 +9,13 @@ public record AdjuntoCifrado(
         String regionAws,
         boolean replicacionExterna) {
 
+    public static final String PREFIJO_POSTGRES = "postgres:";
+    public static final String ID_CLAVE_LOCAL = "local-aes-gcm-v1";
+
     public AdjuntoCifrado {
         Objects.requireNonNull(s3Key, "s3Key obligatorio");
         if (kmsKeyId == null || kmsKeyId.isBlank()) {
-            throw new EpisodioException("Todo adjunto clínico exige cifrado KMS");
+            throw new EpisodioException("Todo adjunto clínico exige un identificador de clave de cifrado");
         }
         if (replicacionExterna) {
             throw new EpisodioException("Prohibida replicación cross-region en adjuntos clínicos (ASR-6)");

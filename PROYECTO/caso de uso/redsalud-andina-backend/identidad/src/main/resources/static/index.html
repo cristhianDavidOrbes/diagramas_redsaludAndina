@@ -44,6 +44,7 @@
           <button type="button" data-user="MED-RURAL-1">Médico rural</button>
           <button type="button" data-user="ESP-CARD-1">Especialista</button>
           <button type="button" data-user="ADMIN-1">Administrador</button>
+          <button type="button" data-user="ADMIN-RED-1">Admin de red / TI</button>
         </div>
       </div>
     </section>
@@ -93,6 +94,39 @@
               <select id="route-option"></select>
             </div>
             <div id="parameters"></div>
+            <fieldset id="alta-usuario" aria-label="Datos del nuevo usuario" disabled hidden>
+              <div class="field">
+                <label for="alta-id">Identificador del usuario</label>
+                <input id="alta-id" autocomplete="off" spellcheck="false" required>
+              </div>
+              <div class="field">
+                <label for="alta-contrasena">Contraseña del nuevo usuario</label>
+                <input id="alta-contrasena" type="password" autocomplete="new-password" maxlength="72" required>
+              </div>
+              <div class="field">
+                <label for="alta-rol">Rol</label>
+                <select id="alta-rol" required>
+                  <option value="" disabled selected>Selecciona el rol</option>
+                  <option value="MEDICO_RURAL">Médico rural</option>
+                  <option value="ESPECIALISTA">Especialista</option>
+                  <option value="AUDITOR">Auditor</option>
+                  <option value="ADMIN">Administrador</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="alta-centro">ID del centro</label>
+                <input id="alta-centro" autocomplete="off" spellcheck="false" required>
+              </div>
+              <div class="field">
+                <label for="alta-especialidad">Especialidad (opcional)</label>
+                <input id="alta-especialidad" autocomplete="off">
+              </div>
+              <div class="field" id="alta-pacientes-field" hidden>
+                <label for="alta-pacientes">Pacientes asignados (opcional)</label>
+                <input id="alta-pacientes" autocomplete="off" spellcheck="false" aria-describedby="alta-pacientes-ayuda" disabled>
+                <small id="alta-pacientes-ayuda">Separa los identificadores con comas.</small>
+              </div>
+            </fieldset>
             <div class="field" id="payload-field" hidden>
               <div class="label-row"><label for="payload">Cuerpo JSON</label><button type="button" id="restore-example" class="text-button">Restaurar ejemplo</button></div>
               <textarea id="payload" rows="8" spellcheck="false" autocapitalize="off"></textarea>

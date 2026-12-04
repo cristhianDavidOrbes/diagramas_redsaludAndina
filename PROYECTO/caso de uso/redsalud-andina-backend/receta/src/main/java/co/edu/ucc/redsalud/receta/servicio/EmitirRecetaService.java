@@ -31,12 +31,13 @@ public class EmitirRecetaService implements EmitirRecetaUseCase {
         if (!episodios.correspondeAlPaciente(episodioId, pacienteId)) {
             throw new RecetaException("Se necesita un episodio registrado para este paciente");
         }
-        FirmaKms firma = firmador.firmar(recetaId + "|" + pacienteId + "|" + medicamentos);
+        String contenido = RecetaMedica.contenidoParaFirmar(
+                recetaId, episodioId, pacienteId, especialistaId, medicamentos);
+        FirmaKms firma = firmador.firmar(contenido);
         RecetaMedica receta = new RecetaMedica(
                 recetaId, episodioId, pacienteId, especialistaId, medicamentos, firma, false, 0L);
-        RecetaMedica guardada = repositorio.guardar(receta);
-        farmacia.publicarEnColaFarmacia(guardada);
-        guardada.marcarEnviadaFarmacia();
+        RecetaMedica guardada = repositorio.crear(receta);
+        guardada.registrarDespacho(farmacia.publicarEnColaFarmacia(guardada));
         return repositorio.guardar(guardada);
     }
 }

@@ -7,9 +7,8 @@ import co.edu.ucc.redsalud.auditoria.trazas.TrazaAccesoClinico;
 import co.edu.ucc.redsalud.auditoria.persistencia.memoria.AuditoriaMemoriaAdapter;
 import co.edu.ucc.redsalud.episodio.adjuntos.s3.S3AdjuntoKmsAdapter;
 import co.edu.ucc.redsalud.identidad.auditoria.RegistroDenegacionPort;
-import co.edu.ucc.redsalud.identidad.politica.PrincipalClinico;
-import co.edu.ucc.redsalud.identidad.politica.RolUsuario;
 import co.edu.ucc.redsalud.identidad.seguridad.PoliticaAbacGate;
+import co.edu.ucc.redsalud.identidad.oidc.JwtLocalDemoAdapter;
 import co.edu.ucc.redsalud.identidad.oidc.TraductorJwtOidc;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +50,9 @@ class SeguridadAuditoriaYResidenciaTest {
     @Autowired
     private AuditarAccesoUseCase auditoria;
 
+    @Autowired
+    private JwtLocalDemoAdapter jwtAdapter;
+
     @Test
     @WithMockUser(username = "ADMIN-1")
     void usuarioAdministrativoRecibe403YDenegacionQuedaAuditadaEnCapaServicio() throws Exception {
@@ -81,16 +83,13 @@ class SeguridadAuditoriaYResidenciaTest {
     }
 
     @Test
-    void aclOidcTraduceClaimsJwtAPrincipalClinico() {
+    void aclOidcSoloExtraeElSujetoDeTokensAntiguos() {
         Jwt jwt = new Jwt("token-demo", Instant.now(), Instant.now().plusSeconds(300),
                 Map.of("alg", "RS256"),
                 Map.of("sub", "ESP-9", "rol", "ESPECIALISTA", "centro_id", "CENTRO-05",
                         "especialidad", "PEDIATRIA", "pacientes", List.of("PAC-10")));
 
-        PrincipalClinico principal = new TraductorJwtOidc().desdeJwt(jwt);
-        assertThat(principal.usuarioId()).isEqualTo("ESP-9");
-        assertThat(principal.rol()).isEqualTo(RolUsuario.ESPECIALISTA);
-        assertThat(principal.pacientesAsignados()).contains("PAC-10");
+        assertThat(new TraductorJwtOidc().usuarioId(jwt)).isEqualTo("ESP-9");
     }
 
     @Test
@@ -114,7 +113,9 @@ class SeguridadAuditoriaYResidenciaTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         String jwtMed = respMed.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
-        assertThat(jwtMed.split("\\.")).hasSize(3);
+        Jwt jwt = jwtAdapter.decoder().decode(jwtMed);
+        assertThat(jwt.getSubject()).isEqualTo("MED-RURAL-1");
+        assertThat(jwt.getClaims()).containsOnlyKeys("sub", "iss", "iat", "exp");
 
         mockMvc.perform(get("/api/v1/identidad/protegido/HIST-PAC-001")
                         .header("Authorization", "Bearer " + jwtMed)

@@ -23,7 +23,6 @@ public class EpisodioJpaEntity {
 
     @Column(name = "nota_evolucion", nullable = false)
     private String notaEvolucion;
-
     @Column(name = "signos_vitales", nullable = false)
     private String signosVitales;
 

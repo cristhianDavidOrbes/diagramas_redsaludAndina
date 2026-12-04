@@ -21,6 +21,16 @@ public class CanalesMensajeriaConfig {
     }
 
     @Bean
+    DirectChannel episodioAplicarCambioOffline() {
+        return new DirectChannel();
+    }
+
+    @Bean
+    DirectChannel identidadAutorizarPaciente() {
+        return new DirectChannel();
+    }
+
+    @Bean
     PublishSubscribeChannel agendaCupoReservado() {
         var canal = new PublishSubscribeChannel();
         canal.setIgnoreFailures(true);

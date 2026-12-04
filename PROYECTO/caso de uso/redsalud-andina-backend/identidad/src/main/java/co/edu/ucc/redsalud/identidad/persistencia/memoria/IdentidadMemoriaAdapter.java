@@ -3,6 +3,7 @@ package co.edu.ucc.redsalud.identidad.persistencia.memoria;
 import co.edu.ucc.redsalud.identidad.persistencia.IdentidadRepository;
 import co.edu.ucc.redsalud.identidad.auditoria.RegistroDenegacionPort;
 import co.edu.ucc.redsalud.identidad.politica.DecisionAcceso;
+import co.edu.ucc.redsalud.identidad.politica.IdentidadException;
 import co.edu.ucc.redsalud.identidad.politica.PrincipalClinico;
 import co.edu.ucc.redsalud.identidad.politica.RolUsuario;
 import java.util.List;
@@ -25,6 +26,17 @@ public class IdentidadMemoriaAdapter implements IdentidadRepository, RegistroDen
 
     @Override
     public Optional<PrincipalClinico> buscarPorId(String id) { return Optional.ofNullable(usuarios.get(id)); }
+    @Override
+    public boolean puedeCrearUsuarios(String usuarioId) { return false; }
+
+    @Override
+    public PrincipalClinico crear(PrincipalClinico principal) {
+        if (usuarios.putIfAbsent(principal.usuarioId(), principal) != null) {
+            throw new IdentidadException.UsuarioExistente();
+        }
+        return principal;
+    }
+
     @Override
     public PrincipalClinico guardar(PrincipalClinico p) { usuarios.put(p.usuarioId(), p); return p; }
     @Override

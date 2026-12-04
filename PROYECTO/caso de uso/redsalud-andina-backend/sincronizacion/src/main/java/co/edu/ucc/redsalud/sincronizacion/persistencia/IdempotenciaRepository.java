@@ -7,6 +7,8 @@ import java.util.Optional;
 
 public interface IdempotenciaRepository {
 
+    default void bloquearClave(String clave) {}
+
     Optional<ResultadoSincronizacion> buscarPorClave(String idempotencyKey);
 
     void guardarResultado(ResultadoSincronizacion resultado);

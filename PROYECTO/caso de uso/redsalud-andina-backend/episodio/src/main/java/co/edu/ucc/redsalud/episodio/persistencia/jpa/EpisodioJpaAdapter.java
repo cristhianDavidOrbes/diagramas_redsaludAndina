@@ -25,15 +25,17 @@ public class EpisodioJpaAdapter implements EpisodioRepository {
     @Override
     public EpisodioClinico guardar(EpisodioClinico ep) {
         String s3Key = ep.adjunto() != null ? ep.adjunto().s3Key() : null;
-        EpisodioJpaEntity guardado = jpa.save(new EpisodioJpaEntity(
+        EpisodioJpaEntity guardado = jpa.saveAndFlush(new EpisodioJpaEntity(
                 ep.episodioId(), ep.pacienteId(), ep.centroId(), ep.notaEvolucion(),
                 ep.signosVitales(), s3Key, ep.actualizadoEn(), ep.version()));
         return aDominio(guardado);
     }
 
     private EpisodioClinico aDominio(EpisodioJpaEntity e) {
-        AdjuntoCifrado adj = e.getAdjuntoS3Key() != null
-                ? new AdjuntoCifrado(e.getAdjuntoS3Key(), kmsKeyId, regionAws, false) : null;
+        String referencia = e.getAdjuntoS3Key();
+        String claveAdjunto = referencia != null && referencia.startsWith(AdjuntoCifrado.PREFIJO_POSTGRES)
+                ? AdjuntoCifrado.ID_CLAVE_LOCAL : kmsKeyId;
+        AdjuntoCifrado adj = referencia != null ? new AdjuntoCifrado(referencia, claveAdjunto, regionAws, false) : null;
         return new EpisodioClinico(e.getEpisodioId(), e.getPacienteId(), e.getCentroId(),
                 e.getNotaEvolucion(), e.getSignosVitales(), adj, e.getActualizadoEn(), e.getVersion());
     }

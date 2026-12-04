@@ -1,25 +1,20 @@
 package co.edu.ucc.redsalud.identidad.oidc;
 
-import co.edu.ucc.redsalud.identidad.politica.PrincipalClinico;
-import co.edu.ucc.redsalud.identidad.politica.RolUsuario;
-import java.util.List;
-import java.util.Set;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 
 public class TraductorJwtOidc {
 
-    public PrincipalClinico desdeJwt(Jwt jwt) {
-        String rolClaim = jwt.getClaimAsString("rol");
-        RolUsuario rol = rolClaim != null ? RolUsuario.valueOf(rolClaim) : RolUsuario.ADMIN;
-        String centro = jwt.getClaimAsString("centro_id");
-        String especialidad = jwt.getClaimAsString("especialidad");
-        List<String> pacientes = jwt.getClaimAsStringList("pacientes");
-        return new PrincipalClinico(
-                jwt.getSubject(),
-                rol,
-                centro != null ? centro : "SIN_CENTRO",
-                especialidad != null ? especialidad : "GENERAL",
-                pacientes != null ? Set.copyOf(pacientes) : Set.of(),
-                true);
+    public String usuarioId(Jwt jwt) {
+        return jwt.getSubject();
+    }
+
+    public String usuarioId(JwtDecoder decoder, String token) {
+        try {
+            return usuarioId(decoder.decode(token));
+        } catch (JwtException ex) {
+            return null;
+        }
     }
 }

@@ -1,9 +1,10 @@
 package co.edu.ucc.redsalud.receta.persistencia.jpa;
 
 import co.edu.ucc.redsalud.receta.persistencia.RecetaRepository;
-import co.edu.ucc.redsalud.receta.prescripcion.FirmaKms;
+import co.edu.ucc.redsalud.receta.prescripcion.RecetaException;
 import co.edu.ucc.redsalud.receta.prescripcion.RecetaMedica;
 import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 
 public class RecetaJpaAdapter implements RecetaRepository {
 
@@ -15,21 +16,20 @@ public class RecetaJpaAdapter implements RecetaRepository {
 
     @Override
     public Optional<RecetaMedica> buscarPorId(String id) {
-        return jpa.findById(id).map(this::aDominio);
+        return jpa.findById(id).map(RecetaJpaEntity::aDominio);
     }
 
     @Override
-    public RecetaMedica guardar(RecetaMedica r) {
-        RecetaJpaEntity e = jpa.save(new RecetaJpaEntity(
-                r.recetaId(), r.episodioId(), r.pacienteId(), r.especialistaId(), r.medicamentos(),
-                r.firma().hashSha256(), r.firma().kmsKeyId(), r.firma().firmadaEn(),
-                r.enviadaFarmacia(), r.version()));
-        return aDominio(e);
+    public RecetaMedica crear(RecetaMedica receta) {
+        try {
+            return jpa.saveAndFlush(new RecetaJpaEntity(receta, null)).aDominio();
+        } catch (DataIntegrityViolationException ex) {
+            throw new RecetaException("No se pudo registrar la receta con ese identificador");
+        }
     }
 
-    private RecetaMedica aDominio(RecetaJpaEntity e) {
-        FirmaKms firma = new FirmaKms(e.getFirmaKmsHash(), e.getKmsKeyId(), e.getFirmadaEn());
-        return new RecetaMedica(e.getRecetaId(), e.getEpisodioId(), e.getPacienteId(),
-                e.getEspecialistaId(), e.getMedicamentos(), firma, e.isEnviadaFarmacia(), e.getVersion());
+    @Override
+    public RecetaMedica guardar(RecetaMedica receta) {
+        return jpa.saveAndFlush(new RecetaJpaEntity(receta, receta.version())).aDominio();
     }
 }

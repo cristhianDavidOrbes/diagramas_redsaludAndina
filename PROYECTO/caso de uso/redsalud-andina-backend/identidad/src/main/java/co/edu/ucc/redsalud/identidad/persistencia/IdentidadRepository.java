@@ -7,5 +7,9 @@ public interface IdentidadRepository {
 
     Optional<PrincipalClinico> buscarPorId(String usuarioId);
 
+    boolean puedeCrearUsuarios(String usuarioId);
+
+    PrincipalClinico crear(PrincipalClinico principal);
+
     PrincipalClinico guardar(PrincipalClinico principal);
 }

@@ -9,7 +9,6 @@ import co.edu.ucc.redsalud.sincronizacion.outbox.MensajeOutbox;
 import co.edu.ucc.redsalud.sincronizacion.lote.ResolutorConflictos;
 import co.edu.ucc.redsalud.sincronizacion.lote.ResultadoSincronizacion;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,14 +16,14 @@ public class SincronizarEpisodiosService implements SincronizarEpisodiosUseCase 
 
     private final IdempotenciaRepository idempotencia;
     private final OutboxRepository outbox;
-    private final PublicadorOutboxPort publicador;
+    private final PublicarOutboxService publicador;
     private final ResolutorConflictos resolutor = new ResolutorConflictos();
 
     public SincronizarEpisodiosService(IdempotenciaRepository idempotencia, OutboxRepository outbox,
                                        PublicadorOutboxPort publicador) {
         this.idempotencia = idempotencia;
         this.outbox = outbox;
-        this.publicador = publicador;
+        this.publicador = new PublicarOutboxService(outbox, publicador);
     }
 
     @Override
@@ -51,11 +50,6 @@ public class SincronizarEpisodiosService implements SincronizarEpisodiosUseCase 
 
     @Override
     public int drenarOutboxPendiente() {
-        List<MensajeOutbox> pendientes = outbox.buscarPendientes();
-        for (MensajeOutbox evento : pendientes) {
-            publicador.publicarOrdenado(evento);
-            outbox.marcarPublicado(evento.eventoId());
-        }
-        return pendientes.size();
+        return publicador.drenarOutboxPendiente();
     }
 }

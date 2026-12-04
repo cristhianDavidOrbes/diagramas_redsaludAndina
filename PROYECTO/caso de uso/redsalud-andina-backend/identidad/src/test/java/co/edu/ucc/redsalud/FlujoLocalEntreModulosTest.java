@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -112,19 +113,35 @@ class FlujoLocalEntreModulosTest {
         mvc.perform(conToken(get("/historial/PAC-001"), token("ADMIN-1"))
                         .header("X-Usuario-Id", "MED-RURAL-1"))
                 .andExpect(status().isForbidden());
-        mvc.perform(conToken(get("/historial/PAC-001"), token("MED-RURAL-1")))
+        String tokenMedico = token("MED-RURAL-1");
+        mvc.perform(conToken(get("/historial/PAC-001"), tokenMedico))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.pacienteId").value("PAC-001"));
+        mvc.perform(conToken(get("/historial/PAC-999"), tokenMedico))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void identidadEvaluaYAutorizaAlUsuarioDelToken() throws Exception {
         String token = emitirToken("/api/v1/identidad/token", "MED-RURAL-1");
+        mvc.perform(get("/api/v1/identidad/perfil"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(conToken(get("/api/v1/identidad/perfil"), token)
+                        .header("X-Usuario-Id", "ADMIN-1"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"usuarioId":"MED-RURAL-1","rol":"MEDICO_RURAL","centroId":"CENTRO-01","puedeCrearUsuarios":false}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
         mvc.perform(conToken(post("/api/v1/identidad/evaluar"), token).content("""
                 {"usuarioId":"ADMIN-1","pacienteId":"PAC-001","centroRecurso":"CENTRO-01",
                  "recursoId":"HIST-PAC-001","motivo":"teleconsulta"}
                 """)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.permitido").value(true))
                 .andExpect(jsonPath("$.usuarioId").value("MED-RURAL-1"));
+        mvc.perform(conToken(post("/api/v1/identidad/evaluar"), token).content("""
+                {"pacienteId":"PAC-999","centroRecurso":"CENTRO-01",
+                 "recursoId":"HIST-PAC-999","motivo":"teleconsulta"}
+                """)).andExpect(status().isForbidden());
         mvc.perform(conToken(get("/api/v1/identidad/protegido/HIST-PAC-001"), token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("AUTORIZADO_ABAC"));
     }

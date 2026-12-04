@@ -7,5 +7,7 @@ public interface RecetaRepository {
 
     Optional<RecetaMedica> buscarPorId(String recetaId);
 
+    RecetaMedica crear(RecetaMedica receta);
+
     RecetaMedica guardar(RecetaMedica receta);
 }

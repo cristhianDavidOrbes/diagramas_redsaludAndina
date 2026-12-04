@@ -1,25 +1,25 @@
 package co.edu.ucc.redsalud.sincronizacion.persistencia.jpa;
 
 import co.edu.ucc.redsalud.sincronizacion.persistencia.IdempotenciaRepository;
-import co.edu.ucc.redsalud.sincronizacion.outbox.contrato.OutboxRepository;
 import co.edu.ucc.redsalud.sincronizacion.lote.ConflictoLww;
-import co.edu.ucc.redsalud.sincronizacion.outbox.MensajeOutbox;
 import co.edu.ucc.redsalud.sincronizacion.lote.ResultadoSincronizacion;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-public class SincronizacionJpaAdapter implements IdempotenciaRepository, OutboxRepository {
+public class SincronizacionJpaAdapter implements IdempotenciaRepository {
 
     private final ClaveIdempotenciaJpaRepository claves;
-    private final OutboxEventoJpaRepository outbox;
     private final ConflictoLwwJpaRepository conflictos;
 
-    public SincronizacionJpaAdapter(ClaveIdempotenciaJpaRepository claves, OutboxEventoJpaRepository outbox,
-                                    ConflictoLwwJpaRepository conflictos) {
+    public SincronizacionJpaAdapter(ClaveIdempotenciaJpaRepository claves, ConflictoLwwJpaRepository conflictos) {
         this.claves = claves;
-        this.outbox = outbox;
         this.conflictos = conflictos;
+    }
+
+    @Override
+    public void bloquearClave(String clave) {
+        claves.bloquear(clave);
     }
 
     @Override
@@ -46,22 +46,5 @@ public class SincronizacionJpaAdapter implements IdempotenciaRepository, OutboxR
         return conflictos.findByAgregadoId(agregadoId).stream().map(e -> new ConflictoLww(
                 e.getConflictoId(), e.getAgregadoId(), e.getCampo(),
                 e.getValorGanador(), e.getValorDesplazado(), e.getRegistradoEn())).toList();
-    }
-
-    @Override
-    public void guardar(MensajeOutbox m) {
-        outbox.save(new OutboxEventoJpaEntity(
-                m.eventoId(), m.agregadoId(), m.tipoEvento(), m.payload(), m.publicado(), m.creadoEn()));
-    }
-
-    @Override
-    public List<MensajeOutbox> buscarPendientes() {
-        return outbox.findByPublicadoFalseOrderByCreadoEnAsc().stream().map(e -> new MensajeOutbox(
-                e.getEventoId(), e.getAgregadoId(), e.getTipoEvento(), e.getPayload(), e.isPublicado(), e.getCreadoEn())).toList();
-    }
-
-    @Override
-    public void marcarPublicado(String eventoId) {
-        outbox.findById(eventoId).ifPresent(e -> { e.marcarPublicado(); outbox.save(e); });
     }
 }

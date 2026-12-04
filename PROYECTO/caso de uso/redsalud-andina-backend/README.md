@@ -37,18 +37,26 @@ mvn -pl identidad -am '-Dtest=ArquitecturaTest' '-Dsurefire.failIfNoSpecifiedTes
 
 El POM raíz agrega exactamente nueve módulos. Las carpetas `<modulo>/` están al mismo nivel que el POM raíz. Cada una tiene su propio `pom.xml`, `src/` y genera un JAR en su `target/` al ejecutar `package`. Por ejemplo, `mvn -pl agenda package` genera el JAR de Agenda. **Identidad y Acceso** contiene el arranque del monolito, el punto de entrada HTTP y los canales del bus. Sus dependencias Maven de alcance `runtime` reúnen los otros ocho JARs para ejecutarlos juntos. ArchUnit comprueba que el código de los contextos conserve sus límites. El informe JaCoCo se genera en `identidad/target/site/jacoco-aggregate/` con `mvn verify`.
 
-## Demo local
+## Operación local con PostgreSQL
 
-Cuando quieras probar la web, puedes ejecutar la clase `RedSaludAndinaApplication` desde el IDE con el perfil `local`. Desde Maven, instala primero los JARs de cada módulo en tu repositorio local y ejecuta el módulo de arranque.
+Ejecuta `RedSaludAndinaApplication` desde el IDE. El perfil predeterminado es `postgres`, Flyway prepara la base y la aplicación escucha en `127.0.0.1:8080`. Configura `DB_URL`, `DB_USER` y `DB_PASS` para tu PostgreSQL local. Si usas el servicio PostgreSQL de `docker-compose.yml`, la base y el usuario son `redsalud` y la contraseña de esa base es `redsalud_dev`.
 
-```powershell
-mvn install -DskipTests
-mvn -pl identidad spring-boot:run '-Dspring-boot.run.profiles=local'
-```
+Configura estas contraseñas al iniciar por primera vez. PostgreSQL guarda el hash BCrypt de cada cuenta. En arranques posteriores conserva las credenciales existentes.
 
-Abre [RedSalud Andina](http://127.0.0.1:8080/). La consola web usa la API del mismo servidor. Puedes elegir médico rural (`MED-RURAL-1`), especialista (`ESP-CARD-1`) o administración (`ADMIN-1`). La contraseña de las cuentas ficticias es `RedSaludLocal2026!`, configurable mediante `REDSALUD_LOCAL_PASSWORD`. El catálogo expone métodos, parámetros, cabeceras, cuerpos de ejemplo y respuestas. El token JWT se conserva en memoria durante la sesión.
+| Cuenta | Rol | Contraseña inicial |
+| --- | --- | --- |
+| `MED-RURAL-1` | Médico rural | `REDSALUD_PASSWORD_MEDICO` |
+| `ESP-CARD-1` | Especialista | `REDSALUD_PASSWORD_ESPECIALISTA` |
+| `ADMIN-1` | Administrativo | `REDSALUD_PASSWORD_ADMIN` |
+| `ADMIN-RED-1` | Admin de Red / TI | `REDSALUD_PASSWORD_ADMIN_RED` |
 
-El perfil `local` escucha en loopback, exige JWT para las APIs clínicas y usa adaptadores en memoria. Para probar persistencia con PostgreSQL, inicia Docker Compose y selecciona el perfil `postgres` en el módulo de arranque. La prueba Testcontainers se omite si Docker está inactivo.
+Abre [RedSalud Andina](http://127.0.0.1:8080/). El Admin de Red puede crear cuentas y asignar roles mediante la consola o `POST /api/v1/identidad/usuarios`. El catálogo usa datos ficticios, y la base conserva las operaciones ejecutadas.
+
+El JWT contiene el identificador interno de la cuenta, el emisor y las fechas de emisión y vencimiento. La consola obtiene los datos de perfil por `GET /api/v1/identidad/perfil` con Bearer. Identidad consulta las asignaciones de pacientes al autorizar el acceso clínico.
+
+PostgreSQL conserva las asignaciones de pacientes, las métricas, el historial local de prueba, la cola de farmacia y la bitácora de auditoría. Los adjuntos quedan cifrados con AES-256-GCM. Para guardarlos, configura `REDSALUD_ADJUNTOS_KEY` con una clave de 32 bytes codificada en Base64 y conserva esa misma clave para poder leerlos. Las recetas se firman con Ed25519 y su pedido queda en `receta.pedidos_farmacia`. La ruta de la clave de firma se configura mediante `REDSALUD_LOCAL_RECETA_CLAVE`.
+
+La aplicación consulta la copia persistida del historial cuando `LEGADO_SOAP_URI` está vacío. Si se configura esa variable, consulta el servicio SOAP indicado. El perfil explícito `local` conserva los adaptadores en memoria para las pruebas existentes.
 
 ## Comunicación entre contextos
 
@@ -56,9 +64,10 @@ El perfil `local` escucha en loopback, exige JWT para las APIs clínicas y usa a
 | --- | --- |
 | Request/reply | Interconsulta envía `ConsultarCupo` a Agenda y recibe la disponibilidad con el mismo identificador de correlación. Se prueba desde `GET /api/v1/interconsultas/{id}/cupos/{cupoId}`. |
 | Request/reply | Antes de emitir la receta, Receta pide a Episodio que confirme que el episodio existe y corresponde al paciente. |
+| Request/reply | Sincronización pide a Episodio aplicar la nota o los signos vitales y Episodio consulta los permisos a Identidad. |
 | Publicador-suscriptor | Agenda publica `CupoReservado` después de guardar la reserva. Interconsulta pasa a `AGENDADA` si coincide el paciente. Analítica incrementa `redsalud.cupos.reservados` para el centro. |
 
-Identidad verifica el acceso y Spring MVC dirige cada petición por método y ruta al controlador responsable. Los adaptadores intercambian mensajes por los canales locales de Spring Integration declarados en `identidad.mensajeria.CanalesMensajeriaConfig`. Los hechos se difunden a los suscriptores y las consultas reciben una respuesta correlacionada. La demo usa adaptadores en memoria para las integraciones externas. Sincronización registra idempotencia, conflictos y outbox. La aplicación de esos cambios sobre el registro de Episodio sigue pendiente.
+Identidad verifica el acceso y Spring MVC dirige cada petición al controlador responsable. Los adaptadores intercambian mensajes por los canales locales de Spring Integration declarados en `identidad.mensajeria.CanalesMensajeriaConfig`. Sincronización compara el sello del centro con el sello persistido de cada campo y registra el resultado idempotente. Los eventos de cambios aplicados llegan a la cola duradera local desde el outbox.
 
 ## Documentación y ADRs
 - [Mapa contexto → módulo → esquema, traducción ACL y tabla de conflictos](docs/tabla-contextos-esquemas.md)

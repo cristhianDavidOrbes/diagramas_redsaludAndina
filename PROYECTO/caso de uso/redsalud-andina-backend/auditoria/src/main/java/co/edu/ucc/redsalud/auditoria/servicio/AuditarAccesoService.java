@@ -6,6 +6,7 @@ import co.edu.ucc.redsalud.auditoria.persistencia.TrazaAuditoriaRepository;
 import co.edu.ucc.redsalud.auditoria.trazas.ReporteAuditoria;
 import co.edu.ucc.redsalud.auditoria.trazas.TrazaAccesoClinico;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,7 +25,8 @@ public class AuditarAccesoService implements AuditarAccesoUseCase {
                                                      String motivo, boolean permitido, String centroId) {
         String previo = repositorio.ultimoHash().orElse(TrazaAccesoClinico.HASH_GENESIS);
         TrazaAccesoClinico traza = TrazaAccesoClinico.crearEncadenada(
-                UUID.randomUUID().toString(), usuarioId, rol, recursoId, motivo, permitido, centroId, Instant.now(), previo);
+                UUID.randomUUID().toString(), usuarioId, rol, recursoId, motivo, permitido, centroId,
+                Instant.now().truncatedTo(ChronoUnit.MICROS), previo);
         TrazaAccesoClinico guardada = repositorio.guardarAppendOnly(traza);
         wormPort.archivarCompliance(guardada);
         return guardada;

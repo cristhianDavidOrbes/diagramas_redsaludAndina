@@ -3,14 +3,11 @@ package co.edu.ucc.redsalud.receta.persistencia.memoria;
 import co.edu.ucc.redsalud.receta.farmacia.DespachoFarmaciaPort;
 import co.edu.ucc.redsalud.receta.firma.FirmadorKmsPort;
 import co.edu.ucc.redsalud.receta.persistencia.RecetaRepository;
+import co.edu.ucc.redsalud.receta.prescripcion.EstadoFarmacia;
 import co.edu.ucc.redsalud.receta.prescripcion.FirmaKms;
 import co.edu.ucc.redsalud.receta.prescripcion.RecetaException;
 import co.edu.ucc.redsalud.receta.prescripcion.RecetaMedica;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,6 +30,14 @@ public class RecetaMemoriaAdapter implements RecetaRepository, FirmadorKmsPort, 
     }
 
     @Override
+    public RecetaMedica crear(RecetaMedica receta) {
+        if (recetas.putIfAbsent(receta.recetaId(), receta) != null) {
+            throw new RecetaException("Ya existe una receta con ese identificador");
+        }
+        return receta;
+    }
+
+    @Override
     public RecetaMedica guardar(RecetaMedica receta) {
         recetas.put(receta.recetaId(), receta);
         return receta;
@@ -40,17 +45,13 @@ public class RecetaMemoriaAdapter implements RecetaRepository, FirmadorKmsPort, 
 
     @Override
     public FirmaKms firmar(String contenido) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(contenido.getBytes(StandardCharsets.UTF_8));
-            return new FirmaKms(HexFormat.of().formatHex(digest), kmsKeyId, Instant.now());
-        } catch (NoSuchAlgorithmException ex) {
-            throw new RecetaException("Algoritmo SHA-256 no disponible");
-        }
+        return new FirmaKms(FirmaKms.huellaSha256(contenido), kmsKeyId, Instant.now());
     }
 
     @Override
-    public void publicarEnColaFarmacia(RecetaMedica receta) {
+    public EstadoFarmacia publicarEnColaFarmacia(RecetaMedica receta) {
         despachadas.add(receta.recetaId());
+        return EstadoFarmacia.ENVIADA;
     }
 
     public List<String> despachadas() {

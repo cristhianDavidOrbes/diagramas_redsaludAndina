@@ -1,7 +1,9 @@
-const demoPassword = "RedSaludLocal2026!";
+import { prepararAltaUsuarios } from "./assets/alta-usuarios.js";
+
 const profiles = {
   MEDICO_RURAL: { label: "Médico rural", initials: "MR" },
   ESPECIALISTA: { label: "Especialista", initials: "ES" },
+  AUDITOR: { label: "Auditor", initials: "AU" },
   ADMIN: { label: "Administrador", initials: "AD" },
 };
 const patient = "PAC-001";
@@ -21,8 +23,6 @@ function newExample() {
     prescription: "REC-" + stamp,
     idempotency: "SYNC-" + stamp,
     date: iso(3600000),
-    eventTime: iso(0),
-    previous: iso(-300000),
   };
 }
 
@@ -33,14 +33,13 @@ const examples = {
     header("X-Motivo", () => "teleconsulta", "Motivo (X-Motivo)"),
   ],
   syncBody: (data, scenario) => scenario === "reserva"
-    ? { agregadoId: data.slot, tipo: "RESERVA_CUPO", campo: "reserva", valorEntrante: patient, selloTiempoCentro: data.eventTime }
+    ? { agregadoId: data.slot, tipo: "RESERVA_CUPO", campo: "reserva", valorEntrante: patient, selloTiempoCentro: iso(0) }
     : {
         agregadoId: data.episode,
         tipo: "NOTA_EVOLUCION",
         campo: "notaEvolucion",
-        valorEntrante: "Evolución favorable",
-        selloTiempoCentro: data.eventTime,
-        ...(scenario === "conflicto" ? { valorPrevio: "Observación inicial", selloTiempoPrevio: data.previous } : {}),
+        valorEntrante: scenario === "conflicto" ? "Observación anterior del centro" : "Nota sincronizada desde el centro",
+        selloTiempoCentro: iso(scenario === "conflicto" ? -300000 : 0),
       },
 };
 
@@ -107,7 +106,7 @@ const modules = [
   },
   {
     title: "Receta electrónica", context: "Atención teleclínica",
-    description: "Emite una receta de demostración y registra su firma y despacho.",
+    description: "Firma una receta de prueba y guarda el pedido en la cola local de farmacia.",
     routes: [{
       name: "Emitir receta de prueba", method: "POST", paths: ["/api/v1/recetas"],
       body: data => ({ recetaId: data.prescription, episodioId: data.episode, pacienteId: patient, especialistaId: specialist, medicamentos: "Ítem ficticio de demostración" }),
@@ -126,7 +125,7 @@ const modules = [
       ],
       fields: [header("Idempotency-Key", (data, scenario) => data.idempotency + "-" + scenario)],
       body: examples.syncBody,
-      note: "Reenvía la misma clave y el mismo cuerpo para comprobar el reintento. Usa otra clave para una operación distinta.",
+      note: "Registra el episodio primero. Reenvía la misma clave y cuerpo para comprobar que el cambio se aplica una sola vez.",
     }],
   },
   {
@@ -147,17 +146,19 @@ const modules = [
       {
         name: "Emitir token local", method: "POST", paths: ["/auth/token", "/api/v1/identidad/token"],
         login: true,
-        note: "La respuesta muestra los datos de sesión. El token de esta prueba queda oculto y la sesión actual sigue activa.",
+        note: "El resultado oculta el token de prueba y conserva la sesión actual.",
       },
+      { name: "Consultar perfil", method: "GET", paths: ["/api/v1/identidad/perfil"] },
       {
         name: "Evaluar acceso clínico", method: "POST", paths: ["/api/v1/identidad/evaluar"],
-        body: (_data, _scenario, user) => ({ usuarioId: user.sub, pacienteId: patient, centroRecurso: center, recursoId: "HIST-PAC-001", motivo: "teleconsulta" }),
+        body: (_data, _scenario, user) => ({ usuarioId: user.usuarioId, pacienteId: patient, centroRecurso: center, recursoId: "HIST-PAC-001", motivo: "teleconsulta" }),
         note: "Prueba con un médico rural y con el administrador para observar la decisión ABAC.",
       },
       {
         name: "Consultar recurso protegido", method: "GET", paths: ["/api/v1/identidad/protegido/{recursoId}"],
         fields: [pathParam("recursoId", "ID del recurso", () => "HIST-PAC-001"), ...examples.authHeaders],
       },
+      { name: "Crear usuario", method: "POST", paths: ["/api/v1/identidad/usuarios"], altaUsuario: true },
     ],
   },
   {
@@ -180,7 +181,7 @@ const modules = [
       },
       {
         name: "Registrar traza", method: "POST", paths: ["/api/v1/auditoria/trazas", "/auditoria"],
-        body: (_data, _scenario, user) => ({ usuarioId: user.sub, rol: user.rol, recursoId: "HIST-PAC-001", motivo: "teleconsulta de prueba", permitido: true, centroId: user.centro_id || center }),
+        body: (_data, _scenario, user) => ({ usuarioId: user.usuarioId, rol: user.rol, recursoId: "HIST-PAC-001", motivo: "teleconsulta de prueba", permitido: true, centroId: user.centroId || center }),
       },
     ],
   },
@@ -203,6 +204,7 @@ const modules = [
 ];
 
 const refs = Object.fromEntries(Array.from(document.querySelectorAll("[id]"), node => [node.id, node]));
+const altaUsuarios = prepararAltaUsuarios(refs);
 const state = { token: "", user: null, module: 0, operation: 0, generation: 0, examples: newExample() };
 
 const format = value => JSON.stringify(value, null, 2);
@@ -216,11 +218,6 @@ function errorAt(element, message = "") {
 
 function setOptions(select, values) {
   select.replaceChildren(...values.map(([value, label]) => new Option(label, value)));
-}
-
-function readClaims(token) {
-  const claims = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(claims), char => char.charCodeAt(0))));
 }
 
 function responseMessage(status) {
@@ -263,10 +260,12 @@ function lock(button, busy, label, idleLabel) {
 }
 
 function renderSession() {
-  const profile = profiles[state.user.rol] || { label: state.user.rol || "Sesión local", initials: "RS" };
+  const profile = state.user.puedeCrearUsuarios === true
+    ? { label: "Admin de red / TI", initials: "TI" }
+    : profiles[state.user.rol] || { label: state.user.rol || "Sesión local", initials: "RS" };
   refs["profile-icon"].textContent = profile.initials;
   refs["profile-name"].textContent = profile.label;
-  refs["profile-detail"].textContent = [state.user.sub, state.user.centro_id].filter(Boolean).join(" · ");
+  refs["profile-detail"].textContent = [state.user.usuarioId, state.user.centroId].filter(Boolean).join(" · ");
   refs["login-view"].hidden = true;
   refs.workspace.hidden = false;
   refs.logout.hidden = false;
@@ -291,7 +290,17 @@ async function login(event) {
       return;
     }
     if (!json?.token) throw new Error("Respuesta sin token");
-    state.user = readClaims(json.token);
+    const perfil = await fetch("/api/v1/identidad/perfil", {
+      headers: { Accept: "application/json", Authorization: "Bearer " + json.token },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!perfil.ok) {
+      errorAt(refs["login-error"], responseMessage(perfil.status));
+      return;
+    }
+    const usuario = await perfil.json();
+    if (!usuario?.usuarioId) throw new Error("Respuesta sin perfil");
+    state.user = usuario;
     state.token = json.token;
     refs.password.value = "";
     renderSession();
@@ -315,6 +324,7 @@ function logout() {
   state.generation++;
   state.token = "";
   state.user = null;
+  altaUsuarios.mostrar(false);
   clearResult();
   refs.parameters.replaceChildren();
   refs.payload.value = "";
@@ -337,7 +347,10 @@ function renderModule(index) {
     if (index === i) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
-  setOptions(refs.operation, module.routes.map((operation, i) => [i, operation.name]));
+  const operations = module.routes.flatMap((operation, i) =>
+    operation.altaUsuario && state.user?.puedeCrearUsuarios !== true ? [] : [[i, operation.name]],
+  );
+  setOptions(refs.operation, operations);
   renderOperation();
 }
 
@@ -357,21 +370,17 @@ function renderScenario() {
   state.generation++;
   clearResult();
   errorAt(refs["request-error"]);
-  lock(refs.send, false, "Enviando…", "Enviar solicitud");
   const op = selected();
+  const action = op.altaUsuario ? "Crear usuario" : "Enviar solicitud";
+  lock(refs.send, false, "Enviando…", action);
+  altaUsuarios.mostrar(op.altaUsuario === true);
   refs.parameters.replaceChildren();
   for (const field of op.fields || []) {
     addField(field.name, field.label, field.value(state.examples, caseValue()), { options: field.options, required: field.kind !== "query" });
   }
   if (op.login) {
-    addField("usuarioId", "Usuario de prueba", state.user.sub, { required: true });
+    addField("usuarioId", "Usuario de prueba", state.user.usuarioId, { required: true });
     addField("contrasena", "Contraseña de prueba", "", { required: true, type: "password", autocomplete: "off" });
-    const demo = document.createElement("button");
-    demo.type = "button";
-    demo.className = "text-button";
-    demo.textContent = "Usar contraseña de demostración";
-    demo.addEventListener("click", () => { control("contrasena").value = demoPassword; });
-    refs.parameters.append(demo);
   }
   refs["payload-field"].hidden = !op.body;
   restorePayload();
@@ -439,10 +448,25 @@ function showResult(response, elapsed, raw) {
   refs.copy.hidden = false;
 }
 
+function responseOutput(op, response, { raw, json }) {
+  if (op.altaUsuario) {
+    if (!response.ok) return responseMessage(response.status);
+    altaUsuarios.limpiar();
+    return json?.usuarioId
+      ? format({ usuarioId: json.usuarioId, rol: json.rol, centroId: json.centroId })
+      : "Usuario creado.";
+  }
+  if (op.login && json?.token) {
+    return format({ tipo: json.tipo, algoritmo: json.algoritmo, token: "(oculto)" });
+  }
+  return raw;
+}
+
 async function sendRequest(event) {
   event.preventDefault();
   errorAt(refs["request-error"]);
   const op = selected();
+  const action = op.altaUsuario ? "Crear usuario" : "Enviar solicitud";
   const headers = { Accept: "application/json, text/plain, */*" };
   if (!op.login) headers.Authorization = "Bearer " + state.token;
   for (const field of op.fields || []) {
@@ -459,6 +483,8 @@ async function sendRequest(event) {
       refs.payload.focus();
       return;
     }
+  } else if (op.altaUsuario) {
+    body = altaUsuarios.tomarCuerpo();
   } else if (op.login) {
     body = JSON.stringify({ usuarioId: control("usuarioId").value.trim(), contrasena: control("contrasena").value });
   }
@@ -466,20 +492,17 @@ async function sendRequest(event) {
   const generation = state.generation;
   const start = performance.now();
   clearResult();
-  lock(refs.send, true, "Enviando…", "Enviar solicitud");
+  lock(refs.send, true, "Enviando…", action);
   try {
     const response = await fetch(getRoute(), { method: op.method, headers, body, signal: AbortSignal.timeout(20000) });
-    const { raw, json } = await readResponse(response);
+    const result = await readResponse(response);
     if (generation !== state.generation) return;
-    const output = op.login && json?.token
-      ? format({ tipo: json.tipo, algoritmo: json.algoritmo, usuarioId: readClaims(json.token).sub, token: "(oculto)" })
-      : raw;
-    showResult(response, performance.now() - start, output);
+    showResult(response, performance.now() - start, responseOutput(op, response, result));
   } catch (error) {
     if (generation !== state.generation) return;
     errorAt(refs["request-error"], error.name === "TimeoutError" ? "La solicitud superó el tiempo de espera." : "No se pudo obtener una respuesta del backend.");
   } finally {
-    if (generation === state.generation) lock(refs.send, false, "Enviando…", "Enviar solicitud");
+    if (generation === state.generation) lock(refs.send, false, "Enviando…", action);
   }
 }
 
@@ -489,8 +512,8 @@ refs["demo-profiles"].addEventListener("click", event => {
   const button = event.target.closest("button[data-user]");
   if (!button) return;
   refs.username.value = button.dataset.user;
-  refs.password.value = demoPassword;
-  refs["login-submit"].focus();
+  refs.password.value = "";
+  refs.password.focus();
 });
 refs["module-filter"].addEventListener("change", event => renderModule(Number(event.target.value)));
 refs.operation.addEventListener("change", event => {

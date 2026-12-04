@@ -6,7 +6,11 @@
   "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenMed}}", "type": "string" }] },
   "variable": [
     { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
-    { "key": "contrasenaLocal", "value": "RedSaludLocal2026!" },
+    { "key": "contrasenaMedico", "value": "", "type": "secret" },
+    { "key": "contrasenaAdmin", "value": "", "type": "secret" },
+    { "key": "contrasenaAdminRed", "value": "", "type": "secret" },
+    { "key": "contrasenaUsuarioNuevo", "value": "", "type": "secret" },
+    { "key": "tokenAdminRed", "value": "" },
     { "key": "tokenMed", "value": "" },
     { "key": "tokenAdmin", "value": "" }
   ],
@@ -17,12 +21,25 @@
         {
           "name": "POST /auth/token (MED-RURAL-1 -> 200)",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('tokenMed', pm.response.json().token);"] } }],
-          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"MED-RURAL-1\",\n  \"contrasena\": \"{{contrasenaLocal}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
+          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"MED-RURAL-1\",\n  \"contrasena\": \"{{contrasenaMedico}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
         },
         {
           "name": "POST /auth/token (ADMIN-1 -> 200)",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('tokenAdmin', pm.response.json().token);"] } }],
-          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"ADMIN-1\",\n  \"contrasena\": \"{{contrasenaLocal}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
+          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"ADMIN-1\",\n  \"contrasena\": \"{{contrasenaAdmin}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
+        },
+        {
+          "name": "POST /auth/token (Admin de Red / TI)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('tokenAdminRed', pm.response.json().token);"] } }],
+          "request": { "method": "POST", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"ADMIN-RED-1\",\n  \"contrasena\": \"{{contrasenaAdminRed}}\"\n}" }, "url": "{{baseUrl}}/auth/token" }
+        },
+        {
+          "name": "POST /api/v1/identidad/usuarios (alta con Admin de Red)",
+          "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenAdminRed}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"usuarioId\": \"AUDITOR-LOCAL-1\",\n  \"contrasena\": \"{{contrasenaUsuarioNuevo}}\",\n  \"rol\": \"AUDITOR\",\n  \"centroId\": \"CENTRO-01\"\n}" }, "url": "{{baseUrl}}/api/v1/identidad/usuarios" }
+        },
+        {
+          "name": "GET /api/v1/identidad/perfil con JWT (200)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/identidad/perfil" }
         },
         {
           "name": "POST /api/v1/identidad/evaluar (MED-RURAL-1 -> 200 / ADMIN-1 -> 403)",
@@ -85,7 +102,7 @@
           "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"episodioId\": \"EP-1\",\n  \"pacienteId\": \"PAC-001\",\n  \"centroId\": \"CENTRO-01\",\n  \"notaEvolucion\": \"Evolución favorable\",\n  \"signosVitales\": \"TA 120/80\"\n}" }, "url": "{{baseUrl}}/api/v1/episodios" }
         },
         {
-          "name": "POST /api/v1/episodios/EP-1/adjuntos (200 KMS + región única)",
+          "name": "POST /api/v1/episodios/EP-1/adjuntos (200, archivo cifrado)",
           "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombreArchivo\": \"rx-torax.pdf\",\n  \"contenidoBase64\": \"ZGVtbw==\"\n}" }, "url": "{{baseUrl}}/api/v1/episodios/EP-1/adjuntos" }
         }
       ]
@@ -104,7 +121,7 @@
       "item": [
         {
           "name": "POST /sync/episodios - Nota (201 -> 2a vez 200 duplicado)",
-          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "ULID-01" }], "body": { "mode": "raw", "raw": "{\n  \"agregadoId\": \"EP-1\",\n  \"tipo\": \"NOTA_EVOLUCION\",\n  \"campo\": \"notaEvolucion\",\n  \"valorEntrante\": \"Paciente estable\",\n  \"selloTiempoCentro\": \"2026-11-28T10:00:00Z\"\n}" }, "url": "{{baseUrl}}/sync/episodios" }
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "ULID-01" }], "body": { "mode": "raw", "raw": "{\n  \"agregadoId\": \"EP-1\",\n  \"tipo\": \"NOTA_EVOLUCION\",\n  \"campo\": \"notaEvolucion\",\n  \"valorEntrante\": \"Paciente estable\",\n  \"selloTiempoCentro\": \"{{$isoTimestamp}}\"\n}" }, "url": "{{baseUrl}}/sync/episodios" }
         },
         {
           "name": "POST /sync/episodios - Conflicto LWW doble valor (201)",

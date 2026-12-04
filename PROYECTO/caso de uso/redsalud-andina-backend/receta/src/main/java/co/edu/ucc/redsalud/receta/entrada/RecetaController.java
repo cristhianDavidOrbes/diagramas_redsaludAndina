@@ -1,6 +1,7 @@
 package co.edu.ucc.redsalud.receta.entrada;
 
 import co.edu.ucc.redsalud.receta.servicio.casos.EmitirRecetaUseCase;
+import co.edu.ucc.redsalud.receta.prescripcion.EstadoFarmacia;
 import co.edu.ucc.redsalud.receta.prescripcion.FirmaKms;
 import co.edu.ucc.redsalud.receta.prescripcion.RecetaException;
 import co.edu.ucc.redsalud.receta.prescripcion.RecetaMedica;
@@ -48,11 +49,12 @@ public class RecetaController {
                                       @NotBlank String medicamentos) {}
 
     public record RecetaResponse(String recetaId, String episodioId, String pacienteId, String especialistaId,
-                                 String medicamentos, FirmaKms firma, boolean enviadaFarmacia, long version) {
+                                 String medicamentos, FirmaKms firma, boolean enviadaFarmacia, long version,
+                                 EstadoFarmacia estadoFarmacia) {
         static RecetaResponse desde(RecetaMedica receta) {
             return new RecetaResponse(receta.recetaId(), receta.episodioId(), receta.pacienteId(),
                     receta.especialistaId(), receta.medicamentos(), receta.firma(), receta.enviadaFarmacia(),
-                    receta.version());
+                    receta.version(), receta.estadoFarmacia());
         }
     }
 }

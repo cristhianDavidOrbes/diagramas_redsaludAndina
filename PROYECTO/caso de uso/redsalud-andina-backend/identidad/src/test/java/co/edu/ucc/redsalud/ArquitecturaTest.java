@@ -64,9 +64,12 @@ public class ArquitecturaTest {
     private static final String[] ADAPTADORES_ENTRADA = {ENTRADA_HTTP, "..mensajeria.entrada.."};
     private static final String[] ADAPTADORES_SALIDA = {
             PERSISTENCIA_JPA, PERSISTENCIA_MEMORIA, "..mensajeria.salida..", "..analitica.metricas..",
-            "..auditoria.archivo.s3..", "..episodio.adjuntos.s3..", "..identidad.credenciales.local..",
+            "..auditoria.archivo.s3..", "..auditoria.archivo.postgres..",
+            "..episodio.adjuntos.s3..", "..episodio.adjuntos.postgres..",
+            "..identidad.credenciales.local..", "..identidad.credenciales.postgres..",
             "..identidad.oidc..", "..legado.acl.soap..", "..legado.acl.memoria..",
-            "..legado.cache.dosniveles..", "..receta.farmacia.sqs..", "..sincronizacion.outbox.sqs.."
+            "..legado.cache.dosniveles..", "..receta.farmacia.sqs..", "..receta.firma.local..",
+            "..sincronizacion.outbox.sqs.."
     };
     private static final String[] CONFIGURACION = {
             "..configuracion..", "..identidad.seguridad..", "..identidad.mensajeria"

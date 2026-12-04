@@ -2,7 +2,7 @@ spring:
   application:
     name: redsalud-andina
   profiles:
-    default: local
+    default: postgres
     group:
       local: esqueleto
   jpa:
@@ -10,6 +10,9 @@ spring:
   threads:
     virtual:
       enabled: true
+
+server:
+  address: 127.0.0.1
 
 management:
   endpoints:
@@ -35,7 +38,7 @@ resilience4j:
 redsalud:
   region-permitida: us-east-1
   legado:
-    soap-uri: ${LEGADO_SOAP_URI:http://localhost:8089/ws/historial}
+    soap-uri: ${LEGADO_SOAP_URI:}
     cache-ttl-segundos: 300
   aws:
     s3-adjuntos-bucket: ${S3_ADJUNTOS_BUCKET:redsalud-adjuntos-co}
@@ -65,14 +68,6 @@ spring:
       - io.awspring.cloud.autoconfigure.core.RegionProviderAutoConfiguration
       - io.awspring.cloud.autoconfigure.s3.S3AutoConfiguration
       - io.awspring.cloud.autoconfigure.sqs.SqsAutoConfiguration
-
----
-spring:
-  config:
-    activate:
-      on-profile: local
-server:
-  address: 127.0.0.1
 
 ---
 spring:

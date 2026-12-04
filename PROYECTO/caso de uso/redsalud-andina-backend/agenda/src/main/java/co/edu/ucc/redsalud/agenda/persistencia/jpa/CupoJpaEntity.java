@@ -29,7 +29,6 @@ public class CupoJpaEntity {
 
     @Column(name = "paciente_id")
     private String pacienteId;
-
     @Column(name = "interconsulta_id")
     private String interconsultaId;
 
